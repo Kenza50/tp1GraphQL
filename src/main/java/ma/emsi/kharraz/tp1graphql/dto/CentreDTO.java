@@ -1,10 +1,8 @@
 package ma.emsi.kharraz.tp1graphql.dto;
 
-import java.util.List;
-
 public record CentreDTO(
+        Long id,
         String nom,
-        String adresse,
-        List<Long> listEtudiantsIds
+        String adresse
 ) {
 }

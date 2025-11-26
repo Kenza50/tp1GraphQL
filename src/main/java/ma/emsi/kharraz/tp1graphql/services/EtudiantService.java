@@ -1,5 +1,7 @@
 package ma.emsi.kharraz.tp1graphql.services;
 
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Sinks;
 import ma.emsi.kharraz.tp1graphql.dao.Etudiant;
 import ma.emsi.kharraz.tp1graphql.dto.EtudiantDTO;
 import ma.emsi.kharraz.tp1graphql.mappers.DtoToEtudiant;
@@ -16,6 +18,9 @@ public class EtudiantService {
     @Autowired
     private EtudiantRepository etudiantRepository;
 
+    private final Sinks.Many<Etudiant> sink = Sinks.many().multicast().onBackpressureBuffer();
+    private final Sinks.Many<String> sinkSuppression = Sinks.many().multicast().onBackpressureBuffer();
+
     public List<Etudiant> getStudents() {
         return etudiantRepository.findAll();
     }
@@ -26,8 +31,11 @@ public class EtudiantService {
 
     public Etudiant addEtudiant(EtudiantDTO etudiantDTO) {
         Etudiant etudiant = dtoToEtudiant.toEtudiant(etudiantDTO);
-        return etudiantRepository.save(etudiant);
+        etudiantRepository.save(etudiant);
+        sink.tryEmitNext(etudiant);
+        return etudiant;
     }
+
 
     public Etudiant updateEtudiant(Long id, EtudiantDTO etudiantDTO) {
         if (etudiantRepository.findById(id).isPresent()) {
@@ -44,9 +52,20 @@ public class EtudiantService {
 
     public String deleteEtudiant(Long id) {
         if (etudiantRepository.findById(id).isPresent()) {
+            Etudiant et = etudiantRepository.findById(id).get();
             etudiantRepository.deleteById(id);
+            String msg = String.format("l'étudiant %s %s vient de quitter l'école !", et.getNom(), et.getPrenom());
+            sinkSuppression.tryEmitNext(msg);
             return String.format("l'étudiant %s est bien supprimé !", id);
         }
         return String.format("l'étudiant %s n'existe pas !", id);
+    }
+
+    public Flux<Etudiant> getEtudiantAdded() {
+        return sink.asFlux();
+    }
+
+    public Flux<String> getEtudiantRemoved() {
+        return sinkSuppression.asFlux();
     }
 }
